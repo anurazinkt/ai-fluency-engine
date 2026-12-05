@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "High Court Citation Checker",
+  "version": "0.1.0",
+  "description": "Checks Indian High Court case citations in AI answers and drafts against court records.",
+  "permissions": ["contextMenus", "storage", "scripting", "activeTab"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
+    "js": ["content.js"],
+    "css": ["panel.css"]
+  }],
+  "action": { "default_title": "High Court Citation Checker", "default_popup": "popup.html" }
+}

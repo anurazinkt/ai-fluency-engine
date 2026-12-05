@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 14px system-ui, sans-serif; width: 300px; margin: 12px; }
+  label { display: block; margin: 8px 0 4px; font-weight: 600; }
+  input, select { width: 100%; box-sizing: border-box; padding: 6px; }
+  button { margin-top: 12px; padding: 6px 14px; }
+  #status { margin-top: 8px; color: #57606a; }
+</style>
+</head>
+<body>
+  <strong>High Court Citation Checker</strong>
+  <label for="apiUrl">Checker address</label>
+  <input id="apiUrl" placeholder="http://127.0.0.1:8000">
+  <label for="mode">Mode</label>
+  <select id="mode">
+    <option value="off">Off</option>
+    <option value="lite">Lite: case numbers</option>
+    <option value="full">Full: also party names</option>
+  </select>
+  <button id="save">Save</button>
+  <div id="status"></div>
+  <p>Select text on any page, right-click, and choose "Check High Court citations". On ChatGPT, Claude and Gemini, use the "Check citations" button.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

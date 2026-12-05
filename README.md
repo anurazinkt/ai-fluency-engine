@@ -1,77 +1,171 @@
-# AI answer evaluation tool (working title)
+# High Court Citation Checker
 
-A tool that businesses use to check their AI's answers before customers see them. Given a
-question, the AI's answer and (optionally) the business's own source documents, it reports
-whether the answer is supported, **which claim** is wrong, **what kind** of error it is, and
-the passage that contradicts or fails to support it.
+Catches invented Indian High Court case citations in AI-written legal drafts.
 
-## Where it stands in the market
+Paste a draft, or click a button inside ChatGPT, Claude or Gemini. Every High Court case
+cited is checked against official court records, and each citation gets a verdict:
 
-This market is crowded and well funded: Arize, LangSmith, Braintrust, Langfuse, W&B Weave,
-Comet Opik, Galileo and Patronus, plus free libraries such as DeepEval, Ragas and TruLens.
-Most of them score answers with an AI judge and show dashboards. To be worth using we need
-one thing we do measurably better, and we will publish the comparison honestly.
+| Verdict | Meaning |
+| --- | --- |
+| **Verified** | The case exists and the party names match |
+| **Case number found** | The case number exists; no party names were given to compare |
+| **Party names do not match** | The number exists, but for different parties: likely a wrong or invented citation |
+| **Not found** | No such case in the records: likely invented |
+| **Check by hand** | Outside what the records cover |
 
-Our bet to test: **claim-level checking with error types and exact error locations**, cheap
-enough to run on a laptop GPU, beats a plain AI-judge score at telling businesses what to fix.
+![The web page checking a draft](docs/web-page.png)
 
-## How businesses use it: a drop-in hook layer
+## Why this exists
 
-Like a Claude Code plugin with hooks, the checker never changes the business's AI model. It
-plugs in at set moments and adds checks:
+Indian courts keep receiving judgments that never existed, made up by AI tools. The Supreme
+Court and the Bombay and Madhya Pradesh High Courts have criticised or fined parties for fake
+citations. Existing checkers either cover only the Supreme Court or are paid. Most cases cited
+in day-to-day practice are High Court cases.
 
-| Hook | When it runs | What it does |
-| --- | --- | --- |
-| `on_start` | App or session starts | Loads mode and settings; loads the business's source documents |
-| `before_reply` | AI has written an answer, before the user sees it | Checks each claim; in `block` setting, stops or flags a bad answer |
-| `after_reply` | After the answer is sent | Scores it in the background and logs it, adding no delay |
-| `on_tool_call` | An AI agent calls a tool or sub-agent | Checks the result the agent got back before it acts on it |
+## How well it works
 
-**Modes:** `off` (does nothing), `lite` (fast check of key facts only), `full` (every claim
-against the sources). The default mode is read in this order:
+On a test set built from the court records (500 real citations, 500 invented case numbers and
+497 real numbers paired with the wrong parties, written in four citation styles):
 
-1. The `AFE_MODE` environment variable
-2. A config file `afe.config.json`, field `defaultMode`
-3. Otherwise `lite`
+| | Result |
+| --- | --- |
+| Invented or wrong citations caught | **96.7%** |
+| Real citations wrongly flagged | **0.0%** |
 
-A business can switch modes per request, for example `full` for medical answers and `lite`
-for small talk.
+Run it yourself with `python scripts/evaluate.py`. These numbers come from generated
+sentences, so real AI drafts with unusual citation styles will do worse. A test on real
+AI-written drafts is the next step.
 
-**Ways to plug in (first versions):**
+## What it covers today
 
-1. A Python wrapper around the OpenAI and Anthropic client libraries: one extra line of code.
-2. A callback for LangChain/LangGraph agents.
-3. Hooks for Claude Code and the Claude Agent SDK, built the same way as plugins like ponytail.
+- **Court:** Bombay High Court, including its benches at Mumbai, Nagpur, Aurangabad, Goa and Kolhapur.
+- **Years:** cases with an order or judgment decided from 2018 to 2025 (about 1.2 million orders, 567,000 cases).
+- **Citation styles:** case numbers such as `Writ Petition No. 7550 of 2024`, `W.P. No. 7550/2024`,
+  `WP/7550/2024` or `Cri. Bail Application No. 12 of 2023`, with or without party names.
+  In full mode, party-name citations such as `A v. B (2024) Bom HC` are also searched.
+- **Not yet:** law-report citations (`2019 SCC OnLine Bom 1234`, `AIR 2015 Bom 45`), other High
+  Courts, and checking that a quoted paragraph is really in the judgment.
 
-Honest note: guardrail layers already exist (Guardrails AI, NVIDIA NeMo Guardrails, W&B Weave
-scorers). Our difference has to be the claim-level error report, not the hook idea itself.
+Any High Court in the dataset can be added with one command (see below); only the case-type
+names are tuned for Bombay so far.
 
-## Build stages
+## Quick start
 
-| Stage | What you build | You learn |
-| --- | --- | --- |
-| 1 | Labelled test set across several business domains (support, finance, health info, education): question, source text, AI answer, marked error (`data/items.jsonl`) | Data design, careful labelling |
-| 2 | Scoring script: precision, recall, error-span match, per error type | Evaluation metrics |
-| 3 | Baseline: one AI-judge prompt that says right or wrong | Model APIs, prompt design |
-| 4 | Claim checker: split the answer into claims, check each against the source | Pipelines, retrieval |
-| 5 | Run DeepEval and Ragas on the same test set and compare honestly | Benchmarking |
-| 6 | Small local model option for the RTX 2060 (6 GB) to cut cost | Running open models, quantisation |
-| 7 | Hook layer: modes, config, `before_reply` / `after_reply` / `on_tool_call`, Python wrapper | Software design, packaging |
-| 8 | LangChain callback and a Claude Code plugin; pilot with 2–3 small businesses | Integrations, customer feedback |
+You need Python 3.10 or newer. On Windows, use PowerShell.
 
-## Layout
-
-```
-data/        labelled test set (JSONL) and its schema
-src/afe/     the package
-tests/       pytest tests
-```
-
-## Setup (Windows 11)
-
-```
+```bash
+git clone https://github.com/anurazinkt/ai-fluency-engine.git
+cd ai-fluency-engine
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+.venv\Scripts\activate          # Windows. On macOS/Linux: source .venv/bin/activate
+pip install -e .
+```
+
+Build the index. This downloads about 310 MB of public court records and takes a few minutes.
+No account is needed.
+
+```bash
+hccheck build --court 27_1 --years 2018-2025
+```
+
+Check a file:
+
+```bash
+hccheck check examples/draft.txt
+```
+
+```
+[OK  ] Writ Petition No. 2874 of 2024
+        Case found and the party names match.
+[FAKE?] W.P. No. 99999 of 2024
+        No order in this case was found in Bombay High Court decisions from 2018 to 2025. Possibly invented.
+[WARN] Writ Petition No. 2874 of 2024
+        4 cases have this number (in different benches), but none is between the cited parties.
+```
+
+Start the web page and API, then open http://127.0.0.1:8000:
+
+```bash
+hccheck serve
+```
+
+## Plug-ins
+
+The checker plugs into the tools people already use, without changing the AI:
+
+| Plug-in | How |
+| --- | --- |
+| Browser extension | A "Check citations" button on ChatGPT, Claude and Gemini, and a right-click "Check High Court citations" on any selected text |
+| Web page | Paste a draft at `/` |
+| HTTP API | `POST /v1/check` with `{"text": "...", "mode": "lite"}`; other legal AI apps can call it before showing an answer |
+| Command line | `hccheck check draft.txt --json` |
+
+### Install the browser extension (Chrome or Edge)
+
+1. Start the checker: `hccheck serve`
+2. Open `chrome://extensions` and turn on **Developer mode**
+3. Click **Load unpacked** and choose the `extension` folder
+4. Open ChatGPT, Claude or Gemini and click **Check citations** (bottom right)
+
+To use a hosted checker instead of your own computer, open the extension's popup and enter its address.
+
+### Modes
+
+| Mode | What it checks |
+| --- | --- |
+| `off` | Nothing |
+| `lite` | Case-number citations (default) |
+| `full` | Also citations given only by party names |
+
+The default comes from the `HCCHECK_MODE` environment variable, then `defaultMode` in a
+`hccheck.config.json` file in the current folder, then `lite`. Each request can override it.
+
+### API example
+
+```bash
+curl -X POST http://127.0.0.1:8000/v1/check -H "Content-Type: application/json" \
+  -d '{"text": "Reliance is placed on W.P. No. 99999 of 2024.", "mode": "lite"}'
+```
+
+## How it works
+
+1. **Find:** regular expressions find case citations in the text (`src/hccheck/extract.py`).
+2. **Split:** each citation becomes a case type, number and year, plus nearby party names.
+3. **Look up:** the case is searched in a local SQLite index of court records (`src/hccheck/index.py`).
+4. **Compare:** party names are compared word by word, ignoring words such as "State" or
+   "Others" and allowing shortened names (`src/hccheck/names.py`). The same number can belong to
+   different cases in different benches, so every match is compared.
+5. **Verdict:** see the table at the top (`src/hccheck/checker.py`).
+
+## Adding another High Court
+
+```bash
+hccheck build --court 7_26 --years 2018-2025
+```
+
+Court codes are listed in the dataset's
+[repository](https://github.com/vanga/indian-high-court-judgments). Case-type names such as
+"Writ Petition" map to the court's own codes in `src/hccheck/extract.py`; other courts may use
+different codes.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
 pytest
 ```
+
+## Limits
+
+- A "not found" verdict means the case is not in the records this tool covers. Cases decided
+  before 2018, still pending, or missing from the dataset will also show as not found. Always
+  confirm on the court's own website before relying on a result.
+- This is not legal advice.
+
+## Data and licence
+
+Court records: [Indian High Court Judgments](https://registry.opendata.aws/indian-high-court-judgments/)
+on the AWS Open Data Registry, licensed CC-BY-4.0. The data is downloaded when you run
+`hccheck build` and is not stored in this repository.
+
+Code: MIT licence, see [LICENSE](LICENSE).

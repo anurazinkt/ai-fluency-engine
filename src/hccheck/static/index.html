@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High Court Citation Checker</title>
+<style>
+  :root { --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --muted:#57606a; --line:#d0d7de; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  textarea { width: 100%; min-height: 220px; padding: 12px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .row { display: flex; gap: 12px; align-items: center; margin: 12px 0 24px; flex-wrap: wrap; }
+  button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: #1f2328; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  select { font: inherit; padding: 6px; border-radius: 6px; border: 1px solid var(--line); }
+  .summary { margin-bottom: 12px; font-weight: 600; }
+  .card { background: #fff; border: 1px solid var(--line); border-left-width: 5px; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .card.verified, .card.found { border-left-color: var(--ok); }
+  .card.party_mismatch { border-left-color: var(--warn); }
+  .card.not_found { border-left-color: var(--bad); }
+  .card.not_checkable { border-left-color: var(--muted); }
+  .label { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .verified .label, .found .label { color: var(--ok); }
+  .party_mismatch .label { color: var(--warn); }
+  .not_found .label { color: var(--bad); }
+  .not_checkable .label { color: var(--muted); }
+  .cite { font-weight: 600; margin: 2px 0; }
+  .record { color: var(--muted); font-size: 14px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 32px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>High Court Citation Checker</h1>
+  <p class="lead">Paste a legal draft or an AI answer. Each High Court case it cites is checked against official court records.</p>
+  <textarea id="text" placeholder="e.g. Reliance is placed on Shetty Auto Enterprises v. Mumbai Metropolitan Region Development Authority, Writ Petition No. 2874 of 2024 ..."></textarea>
+  <div class="row">
+    <button id="go">Check citations</button>
+    <label>Mode
+      <select id="mode">
+        <option value="lite">Lite: case numbers</option>
+        <option value="full">Full: also party-name citations</option>
+      </select>
+    </label>
+    <span id="coverage" class="record"></span>
+  </div>
+  <div id="out"></div>
+  <footer>
+    Not legal advice. A "not found" result means the case is not in the records this tool covers; always confirm on the court's website.
+    Court records: <a href="https://registry.opendata.aws/indian-high-court-judgments/">Indian High Court Judgments</a> (CC-BY-4.0).
+  </footer>
+</main>
+<script>
+const LABELS = { verified: "Verified", found: "Case number found", party_mismatch: "Party names do not match",
+                 not_found: "Not found: possibly invented", not_checkable: "Check by hand" };
+const out = document.getElementById("out");
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+
+fetch("v1/health").then(r => r.json()).then(h => {
+  document.getElementById("coverage").textContent = `Covers ${h.courts}, decisions ${h.decision_years[0]}–${h.decision_years[1]}`;
+}).catch(() => {});
+
+document.getElementById("go").addEventListener("click", async () => {
+  const btn = document.getElementById("go");
+  btn.disabled = true;
+  out.innerHTML = "";
+  try {
+    const res = await fetch("v1/check", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: document.getElementById("text").value, mode: document.getElementById("mode").value }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    const s = data.summary;
+    out.innerHTML = `<div class="summary">${s.citations} citation(s) checked, ${s.flagged} flagged.</div>` +
+      data.results.map(r => `<div class="card ${r.verdict}">
+        <div class="label">${LABELS[r.verdict]}</div>
+        <div class="cite">${esc(r.citation)}</div>
+        <div>${esc(r.message)}</div>
+        ${r.matched_title ? `<div class="record">Record: ${esc(r.matched_title)} · ${esc(r.bench)} · ${esc(r.decision_date)} · CNR ${esc(r.cnr)}</div>` : ""}
+      </div>`).join("");
+  } catch (e) {
+    out.innerHTML = `<div class="card not_found">Error: ${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
