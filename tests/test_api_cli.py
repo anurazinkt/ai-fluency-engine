@@ -51,3 +51,12 @@ def test_list_keys_parses_s3_listing(monkeypatch):
 
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Resp())
     assert list_keys("x/") == ["a.parquet", "b.parquet"]
+
+
+def test_security_headers_and_no_open_cors(index):
+    client = TestClient(create_app(index.con.execute("PRAGMA database_list").fetchone()[2]))
+    page = client.get("/", headers={"Origin": "https://evil.example"})
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    assert page.headers["x-content-type-options"] == "nosniff"
+    res = client.post("/v1/check", json={"text": "x"}, headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in res.headers

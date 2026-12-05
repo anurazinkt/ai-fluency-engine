@@ -8,7 +8,6 @@ from importlib import resources
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -18,6 +17,9 @@ from .config import index_path
 from .index import Index
 
 MAX_CHARS = 200_000
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+       "form-action 'none'; frame-ancestors 'none'")
 
 
 class CheckRequest(BaseModel):
@@ -27,9 +29,18 @@ class CheckRequest(BaseModel):
 
 def create_app(db_path: Path | None = None) -> FastAPI:
     app = FastAPI(title="High Court Citation Checker", version=__version__)
-    # The browser extension calls the API from chat websites, so allow cross-origin requests.
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
-                       allow_headers=["*"])
+    # No CORS headers on purpose. The browser extension calls the API from its background
+    # worker, which its host permissions already allow, so websites you visit cannot
+    # read from your local checker.
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("Content-Security-Policy", CSP)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
     index = Index(db_path or index_path())
 
     @app.get("/", response_class=HTMLResponse)

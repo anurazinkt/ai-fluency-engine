@@ -58,7 +58,9 @@ const LABELS = { verified: "Verified", found: "Case number found", party_mismatc
                  not_found: "Not found: possibly invented", not_checkable: "Check by hand" };
 const out = document.getElementById("out");
 
-function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
 fetch("v1/health").then(r => r.json()).then(h => {
   document.getElementById("coverage").textContent = `Covers ${h.courts}, decisions ${h.decision_years[0]}–${h.decision_years[1]}`;
@@ -74,9 +76,9 @@ document.getElementById("go").addEventListener("click", async () => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || res.statusText);
     const s = data.summary;
-    out.innerHTML = `<div class="summary">${s.citations} citation(s) checked, ${s.flagged} flagged.</div>` +
-      data.results.map(r => `<div class="card ${r.verdict}">
-        <div class="label">${LABELS[r.verdict]}</div>
+    out.innerHTML = `<div class="summary">${esc(s.citations)} citation(s) checked, ${esc(s.flagged)} flagged.</div>` +
+      data.results.map(r => `<div class="card ${esc(r.verdict)}">
+        <div class="label">${esc(LABELS[r.verdict] || r.verdict)}</div>
         <div class="cite">${esc(r.citation)}</div>
         <div>${esc(r.message)}</div>
         ${r.matched_title ? `<div class="record">Record: ${esc(r.matched_title)} · ${esc(r.bench)} · ${esc(r.decision_date)} · CNR ${esc(r.cnr)}</div>` : ""}
