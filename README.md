@@ -1,35 +1,42 @@
-# AI Fluency Engine (research prototype)
+# AI answer checker for education (working title)
 
-An adaptive trainer that helps people get better at **spotting errors in AI-generated answers**,
-and an experiment that tests whether adaptive practice works better than fixed practice,
-including on subjects the learner never practised.
+A service that checks AI-generated answers to school questions before students see them.
+Given a question and an AI answer, it says whether the answer is correct, **where** the error is,
+**what kind** of error it is, and which trusted source (NCERT textbook) shows the right answer.
 
-This is a research project, not a product. See the discovery report for why this narrow
-direction was chosen.
+Customers: edtech apps, coaching institutes and schools in India that use AI to answer students.
+
+## Why this niche
+
+General AI evaluation for businesses is crowded and well funded (Arize, LangSmith, Braintrust,
+Langfuse, W&B Weave, Galileo, Patronus, plus free tools such as DeepEval, Ragas and TruLens).
+We do not compete there. We focus on one domain where:
+
+- there is a trusted source to check against (NCERT/CBSE textbooks),
+- a wrong answer harms a student, and
+- we can label data ourselves and measure accuracy honestly.
 
 ## Research question
 
-Does practice that adapts to a learner's weakest error types improve their ability to detect
-errors in AI output more than the same amount of fixed-order practice, and does the gain
-transfer to unpractised subjects?
+How accurately can an automatic checker find errors in AI answers to school questions, by error
+type and language, and does checking against the textbook beat an AI judge on its own?
 
 ## Build stages
 
 | Stage | What you build | You learn |
 | --- | --- | --- |
-| 1 | Item bank format + 30 hand-written items (`data/items.jsonl`) | Data design, JSON, validation |
-| 2 | Bayesian Knowledge Tracing from scratch (`src/afe/bkt.py`) | Probability, student models |
-| 3 | Item selector: adaptive vs fixed (`src/afe/selector.py`) | Algorithms, experimental control |
-| 4 | Command-line trainer that runs a session and logs answers | Python program structure |
-| 5 | Scoring: d-prime, over/under-reliance, calibration | Signal detection theory, statistics |
-| 6 | Simulated learners to test the selector before real people | Simulation, testing |
-| 7 | Simple web interface (FastAPI + plain HTML) | Web basics, only once 1–6 work |
+| 1 | Labelled test set: questions + AI answers with marked errors (`data/items.jsonl`) | Data design, careful labelling |
+| 2 | Scoring script: precision, recall, error-span match, per error type | Evaluation metrics |
+| 3 | Baseline checker: an LLM judge with a fixed prompt | Using model APIs, prompt design |
+| 4 | Textbook-grounded checker: search NCERT chapters, then judge with the found passage | Retrieval, embeddings |
+| 5 | Compare checkers on the test set; write up results | Experiments, honest reporting |
+| 6 | Add one Indian language to the test set and re-run | Multilingual evaluation |
+| 7 | Simple API (FastAPI) a business could call; pilot with 1–2 teachers or edtech teams | Web services, customer feedback |
 
 ## Layout
 
 ```
-data/        item bank (JSONL) and its schema
-notebooks/   learning notebooks (BKT by hand, analysis)
+data/        labelled test set (JSONL) and its schema
 src/afe/     the package
 tests/       pytest tests
 ```
