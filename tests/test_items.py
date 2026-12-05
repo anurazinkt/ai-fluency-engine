@@ -12,14 +12,14 @@ def test_item_bank_is_valid():
 
 
 def test_error_span_must_appear_in_answer():
-    item = {"id": "x", "subject": "physics", "question": "q", "ai_answer": "abc",
+    item = {"id": "x", "domain": "finance", "question": "q", "source_text": None, "ai_answer": "abc",
             "has_error": True, "error_type": "calculation", "error_span": "zzz",
             "explanation": "e", "source": "s", "reviewed_by": []}
     assert check_item(item)
 
 
 def test_correct_item_must_not_have_error_type():
-    item = {"id": "x", "subject": "biology", "question": "q", "ai_answer": "abc",
+    item = {"id": "x", "domain": "general", "question": "q", "source_text": None, "ai_answer": "abc",
             "has_error": False, "error_type": "calculation", "error_span": None,
             "explanation": "e", "source": "s", "reviewed_by": []}
     assert check_item(item)

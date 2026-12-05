@@ -2,11 +2,10 @@
 import json
 from pathlib import Path
 
-SUBJECTS_PRACTICE = {"physics", "biology", "history", "economics"}
-SUBJECTS_TRANSFER = {"health", "civics"}
+DOMAINS = {"customer_support", "finance", "health_info", "education", "legal_info", "general"}
 ERROR_TYPES = {"invented_fact", "fake_citation", "faulty_reasoning",
                "calculation", "outdated", "omission"}
-REQUIRED = {"id", "subject", "question", "ai_answer", "has_error", "error_type",
+REQUIRED = {"id", "domain", "question", "source_text", "ai_answer", "has_error", "error_type",
             "error_span", "explanation", "source", "reviewed_by"}
 
 
@@ -16,8 +15,8 @@ def check_item(item: dict) -> list[str]:
     missing = REQUIRED - item.keys()
     if missing:
         return [f"missing fields: {sorted(missing)}"]
-    if item["subject"] not in SUBJECTS_PRACTICE | SUBJECTS_TRANSFER:
-        problems.append(f"unknown subject {item['subject']!r}")
+    if item["domain"] not in DOMAINS:
+        problems.append(f"unknown domain {item['domain']!r}")
     if item["has_error"]:
         if item["error_type"] not in ERROR_TYPES:
             problems.append(f"unknown error_type {item['error_type']!r}")
