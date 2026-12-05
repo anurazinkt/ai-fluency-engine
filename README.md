@@ -1,71 +1,50 @@
-# AI answer evaluation tool (working title)
+# High Court citation checker (working title)
 
-A tool that businesses use to check their AI's answers before customers see them. Given a
-question, the AI's answer and (optionally) the business's own source documents, it reports
-whether the answer is supported, **which claim** is wrong, **what kind** of error it is, and
-the passage that contradicts or fails to support it.
+A free tool that checks every Indian High Court case cited in an AI-written legal draft and
+flags citations that do not exist, point to the wrong court or year, or name the wrong parties.
 
-## Where it stands in the market
+## Why
 
-This market is crowded and well funded: Arize, LangSmith, Braintrust, Langfuse, W&B Weave,
-Comet Opik, Galileo and Patronus, plus free libraries such as DeepEval, Ragas and TruLens.
-Most of them score answers with an AI judge and show dashboards. To be worth using we need
-one thing we do measurably better, and we will publish the comparison honestly.
+Indian courts keep receiving AI-invented judgments. The Supreme Court and the Madhya Pradesh
+and Bombay High Courts have criticised or fined parties for fake citations. Existing checkers
+either cover only the Supreme Court (the open-source project Ruchi) or are paid (Manupatra's
+Citation Verifier). Most AI-cited cases in day-to-day practice are High Court cases.
 
-Our bet to test: **claim-level checking with error types and exact error locations**, cheap
-enough to run on a laptop GPU, beats a plain AI-judge score at telling businesses what to fix.
+## How people will use it (hook-style)
 
-## How businesses use it: a drop-in hook layer
+It plugs into the tools lawyers already use, without changing the AI:
 
-Like a Claude Code plugin with hooks, the checker never changes the business's AI model. It
-plugs in at set moments and adds checks:
-
-| Hook | When it runs | What it does |
+| Plug-in point | When it runs | What it does |
 | --- | --- | --- |
-| `on_start` | App or session starts | Loads mode and settings; loads the business's source documents |
-| `before_reply` | AI has written an answer, before the user sees it | Checks each claim; in `block` setting, stops or flags a bad answer |
-| `after_reply` | After the answer is sent | Scores it in the background and logs it, adding no delay |
-| `on_tool_call` | An AI agent calls a tool or sub-agent | Checks the result the agent got back before it acts on it |
+| Browser extension on ChatGPT, Claude, Gemini | After the AI shows an answer | Highlights each cited case: found, not found, or mismatch |
+| Paste-a-draft web page | When a lawyer pastes a draft | Lists every citation with a verdict and a link to the real judgment |
+| Python API / HTTP endpoint | Called by other legal AI apps before replying | Returns per-citation verdicts as JSON |
 
-**Modes:** `off` (does nothing), `lite` (fast check of key facts only), `full` (every claim
-against the sources). The default mode is read in this order:
+Modes: `off`, `lite` (does the case exist?), `full` (also checks party names, court, bench,
+year and, later, whether the quoted paragraph is really in the judgment).
 
-1. The `AFE_MODE` environment variable
-2. A config file `afe.config.json`, field `defaultMode`
-3. Otherwise `lite`
+## First data source
 
-A business can switch modes per request, for example `full` for medical answers and `lite`
-for small talk.
+[Indian High Court Judgments](https://registry.opendata.aws/indian-high-court-judgments/) on AWS
+Open Data: about 17.8 million judgments from 25 High Courts, CC-BY-4.0, free to download with
+`--no-sign-request`. Its metadata (Parquet) has the case title (for example
+`WP/28/2024 of A Vs B`), judge, decision date and CNR number. One year of one court is about
+45 MB.
 
-**Ways to plug in (first versions):**
-
-1. A Python wrapper around the OpenAI and Anthropic client libraries: one extra line of code.
-2. A callback for LangChain/LangGraph agents.
-3. Hooks for Claude Code and the Claude Agent SDK, built the same way as plugins like ponytail.
-
-Honest note: guardrail layers already exist (Guardrails AI, NVIDIA NeMo Guardrails, W&B Weave
-scorers). Our difference has to be the claim-level error report, not the hook idea itself.
+Attribution: data from the Indian High Court Judgments dataset (CC-BY-4.0).
 
 ## Build stages
 
 | Stage | What you build | You learn |
 | --- | --- | --- |
-| 1 | Labelled test set across several business domains (support, finance, health info, education): question, source text, AI answer, marked error (`data/items.jsonl`) | Data design, careful labelling |
-| 2 | Scoring script: precision, recall, error-span match, per error type | Evaluation metrics |
-| 3 | Baseline: one AI-judge prompt that says right or wrong | Model APIs, prompt design |
-| 4 | Claim checker: split the answer into claims, check each against the source | Pipelines, retrieval |
-| 5 | Run DeepEval and Ragas on the same test set and compare honestly | Benchmarking |
-| 6 | Small local model option for the RTX 2060 (6 GB) to cut cost | Running open models, quantisation |
-| 7 | Hook layer: modes, config, `before_reply` / `after_reply` / `on_tool_call`, Python wrapper | Software design, packaging |
-| 8 | LangChain callback and a Claude Code plugin; pilot with 2–3 small businesses | Integrations, customer feedback |
-
-## Layout
-
-```
-data/        labelled test set (JSONL) and its schema
-src/afe/     the package
-tests/       pytest tests
-```
+| 1 | Download one court and a few years of metadata; explore it in a notebook | Parquet, pandas, data cleaning |
+| 2 | Citation finder: pull case citations out of a draft (regex first) | Regular expressions, parsing |
+| 3 | Lookup: match a citation to the metadata (case number, year, party names) | Search, fuzzy matching, SQLite |
+| 4 | Test set: 100 real citations + 100 fake ones; measure precision and recall | Evaluation |
+| 5 | HTTP API (FastAPI) and paste-a-draft page | Web basics |
+| 6 | Browser extension that checks AI answers on ChatGPT and Claude | JavaScript, extensions |
+| 7 | Add more High Courts; then paragraph checks using the judgment PDFs | Scaling, PDF text extraction |
+| 8 | Pilot with 3–5 lawyers or law students; publish results | User research, honest reporting |
 
 ## Setup (Windows 11)
 
