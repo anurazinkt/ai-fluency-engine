@@ -15,6 +15,37 @@ one thing we do measurably better, and we will publish the comparison honestly.
 Our bet to test: **claim-level checking with error types and exact error locations**, cheap
 enough to run on a laptop GPU, beats a plain AI-judge score at telling businesses what to fix.
 
+## How businesses use it: a drop-in hook layer
+
+Like a Claude Code plugin with hooks, the checker never changes the business's AI model. It
+plugs in at set moments and adds checks:
+
+| Hook | When it runs | What it does |
+| --- | --- | --- |
+| `on_start` | App or session starts | Loads mode and settings; loads the business's source documents |
+| `before_reply` | AI has written an answer, before the user sees it | Checks each claim; in `block` setting, stops or flags a bad answer |
+| `after_reply` | After the answer is sent | Scores it in the background and logs it, adding no delay |
+| `on_tool_call` | An AI agent calls a tool or sub-agent | Checks the result the agent got back before it acts on it |
+
+**Modes:** `off` (does nothing), `lite` (fast check of key facts only), `full` (every claim
+against the sources). The default mode is read in this order:
+
+1. The `AFE_MODE` environment variable
+2. A config file `afe.config.json`, field `defaultMode`
+3. Otherwise `lite`
+
+A business can switch modes per request, for example `full` for medical answers and `lite`
+for small talk.
+
+**Ways to plug in (first versions):**
+
+1. A Python wrapper around the OpenAI and Anthropic client libraries: one extra line of code.
+2. A callback for LangChain/LangGraph agents.
+3. Hooks for Claude Code and the Claude Agent SDK, built the same way as plugins like ponytail.
+
+Honest note: guardrail layers already exist (Guardrails AI, NVIDIA NeMo Guardrails, W&B Weave
+scorers). Our difference has to be the claim-level error report, not the hook idea itself.
+
 ## Build stages
 
 | Stage | What you build | You learn |
@@ -25,7 +56,8 @@ enough to run on a laptop GPU, beats a plain AI-judge score at telling businesse
 | 4 | Claim checker: split the answer into claims, check each against the source | Pipelines, retrieval |
 | 5 | Run DeepEval and Ragas on the same test set and compare honestly | Benchmarking |
 | 6 | Small local model option for the RTX 2060 (6 GB) to cut cost | Running open models, quantisation |
-| 7 | Python package + simple API (FastAPI); pilot with 2–3 small businesses | Packaging, customer feedback |
+| 7 | Hook layer: modes, config, `before_reply` / `after_reply` / `on_tool_call`, Python wrapper | Software design, packaging |
+| 8 | LangChain callback and a Claude Code plugin; pilot with 2–3 small businesses | Integrations, customer feedback |
 
 ## Layout
 
